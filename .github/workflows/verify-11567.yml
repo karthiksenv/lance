@@ -1,0 +1,42 @@
+name: Verify Lance 2.3 encoding descriptors
+on:
+  push:
+    branches: [codex/verify-lance-11567]
+permissions:
+  contents: read
+env:
+  CC: clang
+  CXX: clang++
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  codecs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: fbe84bb878c179ae954117a028c135c6b96e35a9
+      - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
+        with:
+          components: rustfmt
+          rustflags: ""
+      - run: bash ci/install_mold.sh
+      - run: cargo fmt --all --check
+      - run: python3 ci/check_proto_comments.py protos/encodings_v2_3.proto
+      - run: cargo run --locked --manifest-path protos/codegen/Cargo.toml -- --check
+      - run: docker compose up -d --wait
+      - run: cargo test --locked --profile ci -p lance-encoding -p lance-file --lib
+  clippy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: fbe84bb878c179ae954117a028c135c6b96e35a9
+      - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
+        with:
+          components: clippy
+          rustflags: ""
+      - run: bash ci/install_mold.sh
+      - run: cargo clippy --profile ci --locked --all --tests --benches -- -D warnings
