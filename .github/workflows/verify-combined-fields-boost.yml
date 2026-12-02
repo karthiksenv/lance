@@ -1,0 +1,61 @@
+name: Verify combined-fields query boost
+on:
+  push:
+    branches: [codex/validate-combined-fields-query-boost]
+permissions:
+  contents: read
+env:
+  CARGO_BUILD_JOBS: 3
+  CARGO_TERM_COLOR: never
+jobs:
+  scoring:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 20
+          persist-credentials: false
+      - uses: taiki-e/install-action@66068bfca13dcb2ea07c3f613ca2836a37c755d5
+        with:
+          tool: protoc
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5
+      - name: Reproduce the score mismatch on upstream
+        run: |
+          file=rust/lance/src/dataset/tests/dataset_fts_combined_fields.rs
+          cp "$file" "$RUNNER_TEMP/boost-tests.rs"
+          git checkout --detach 50bb3b560a8ff85ebd6f8179ad96753df0f2a76c
+          python3 - "$file" "$RUNNER_TEMP/boost-tests.rs" <<'PY'
+          import pathlib, sys
+          dest, source = map(pathlib.Path, sys.argv[1:])
+          tests = source.read_text()
+          start = tests.index("#[tokio::test]\nasync fn combined_fields_zero_boost_breaks_top_k")
+          end = tests.index("/// Assert an explicit zero candidate", start)
+          dest.write_text(tests[:start] + tests[end:])
+          PY
+          if cargo test --locked --profile ci -p lance --lib boolean_boost_scales_combined_fields_score > "$RUNNER_TEMP/red.log" 2>&1; then
+            cat "$RUNNER_TEMP/red.log"
+            exit 1
+          fi
+          tail -40 "$RUNNER_TEMP/red.log"
+          grep -F 'assertion `left == right` failed' "$RUNNER_TEMP/red.log"
+          grep -F 'boolean_boost_scales_combined_fields_score ... FAILED' "$RUNNER_TEMP/red.log"
+      - name: Run corrected scoring and serialization tests
+        run: |
+          git restore rust/lance/src/dataset/tests/dataset_fts_combined_fields.rs
+          git checkout --detach "$GITHUB_SHA"
+          cargo test --locked --profile ci -p lance-index --lib combined
+          cargo test --locked --profile ci -p lance --lib dataset_fts_combined_fields
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@66068bfca13dcb2ea07c3f613ca2836a37c755d5
+        with:
+          tool: protoc
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --profile ci --all --tests --benches -- -D warnings
