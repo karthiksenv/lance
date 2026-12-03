@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 971246374e8779dbfca7472c2e7e63dc2c0b8cc9
+          ref: ad3e80943fd7fd8ca778c7e66c5c63e6d7c447c3
       - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
         with:
           components: rustfmt
@@ -28,13 +28,29 @@ jobs:
       - run: docker compose up -d --wait
       - run: cargo test --locked --profile ci -p lance-encoding -p lance-file --lib
       - run: cargo test --locked --profile ci -p lance-file --lib stable_current_writer_and_reader_are_wire_compatible
+  dataset:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ad3e80943fd7fd8ca778c7e66c5c63e6d7c447c3
+      - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
+        with:
+          rustflags: ""
+      - uses: taiki-e/install-action@66068bfca13dcb2ea07c3f613ca2836a37c755d5
+        with:
+          tool: protoc
+      - run: bash ci/install_mold.sh
+      - run: cargo test --locked --profile ci -p lance-index --lib vector::storage
+      - run: cargo test --locked --profile ci -p lance --lib test_scan_miniblock_dictionary_out_of_line_bitpacking_does_not_panic
   clippy:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 971246374e8779dbfca7472c2e7e63dc2c0b8cc9
+          ref: ad3e80943fd7fd8ca778c7e66c5c63e6d7c447c3
       - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
         with:
           components: clippy
