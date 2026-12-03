@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 1a443bfeb5fd06bd6f5dffe74d7ce112563ebc2f
+          ref: 971246374e8779dbfca7472c2e7e63dc2c0b8cc9
       - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
         with:
           components: rustfmt
@@ -27,13 +27,14 @@ jobs:
       - run: cargo run --locked --manifest-path protos/codegen/Cargo.toml -- --check
       - run: docker compose up -d --wait
       - run: cargo test --locked --profile ci -p lance-encoding -p lance-file --lib
+      - run: cargo test --locked --profile ci -p lance-file --lib stable_current_writer_and_reader_are_wire_compatible
   clippy:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 1a443bfeb5fd06bd6f5dffe74d7ce112563ebc2f
+          ref: 971246374e8779dbfca7472c2e7e63dc2c0b8cc9
       - uses: actions-rust-lang/setup-rust-toolchain@a0b538fa0b742a6aa35d6e2c169b4bd06d225a98
         with:
           components: clippy
@@ -42,4 +43,4 @@ jobs:
         with:
           tool: protoc
       - run: bash ci/install_mold.sh
-      - run: cargo clippy --profile ci --locked --all --tests --benches -- -D warnings
+      - run: cargo clippy --all --tests --benches -- -D warnings
